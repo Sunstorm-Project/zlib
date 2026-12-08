@@ -8,7 +8,8 @@ build_zlib() {
     local dest="${STAGING}/zlib"
     rm -rf "$dest" "${WORK}/zlib-${VERSION}"
 
-    download "${URL}" "${SOURCES}/zlib-${VERSION}.tar.gz"
+    download "${URL}" "${SOURCES}/zlib-${VERSION}.tar.gz" || return 1
+    verify_sha256 "${SOURCES}/zlib-${VERSION}.tar.gz" "${SHA256}" || return 1
     cd "$WORK" && tar xf "${SOURCES}/zlib-${VERSION}.tar.gz"
 
     # zlib uses a non-standard configure; needs special handling
