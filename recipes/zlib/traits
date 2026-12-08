@@ -1,0 +1,13 @@
+# Package traits — zlib
+# Compression library; tight deflate/inflate loops, byte-level operations.
+# VIS beneficial for CRC32, Adler32 checksums, and byte shuffling.
+workload_profileable=yes
+loop_heavy=yes
+threads_self_managed=no
+alias_clean=yes
+alignment_clean=yes
+strict_fp=no
+mp_candidate=no
+large_locality_sensitive=no
+vis_beneficial=yes
+expected_outputs=headers,library,man
