@@ -11,13 +11,13 @@ SST_PREFIX="${SST_PREFIX:-/opt/sst}"
 LIB=${SST_PREFIX}/lib/libz.so.1
 
 [ -f "$LIB" ] || { echo "FAIL: $LIB not found"; exit 1; }
-file "$LIB" | grep -qi sparc \
-    || { echo "FAIL: $LIB is not SPARC ELF: $(file $LIB)"; exit 1; }
+file "$LIB" | grep -i sparc >/dev/null \
+    || { echo "FAIL: $LIB is not SPARC ELF"; exit 1; }
 
 # Check the pkgconfig file too — downstream configure uses it.
 PC=${SST_PREFIX}/lib/pkgconfig/zlib.pc
 [ -f "$PC" ] || { echo "FAIL: $PC missing (pkgconfig)"; exit 1; }
-grep -q "Version:" "$PC" || { echo "FAIL: $PC has no Version: line"; exit 1; }
+grep "^Version:" "$PC" >/dev/null || { echo "FAIL: $PC has no Version: line"; exit 1; }
 
 # Verify exported symbols.  /usr/ccs/bin/nm exists on Solaris 7.
 if command -v nm >/dev/null 2>&1; then
@@ -32,13 +32,12 @@ else
 fi
 
 for sym in deflate inflate deflateInit_ inflateInit_ zlibVersion gzopen gzread; do
-    if ! $NM -D "$LIB" 2>/dev/null | grep -q " T ${sym}$"; then
-        # -D is GNU-nm for dynamic symbols; Solaris nm uses different flags.
-        if ! $NM "$LIB" 2>/dev/null | grep -q "${sym}"; then
-            echo "FAIL: libz.so.1 missing symbol $sym"
-            exit 1
-        fi
+    if "$NM" -D "$LIB" 2>/dev/null | grep "[ |]${sym}\$" >/dev/null ||
+       "$NM" "$LIB" 2>/dev/null | grep "[ |]${sym}\$" >/dev/null; then
+        continue
     fi
+    echo "FAIL: libz.so.1 missing symbol $sym"
+    exit 1
 done
 
 echo "PASS: zlib library + pkgconfig + symbols smoke test"

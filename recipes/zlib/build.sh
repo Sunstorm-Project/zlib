@@ -10,10 +10,10 @@ build_zlib() {
 
     download "${URL}" "${SOURCES}/zlib-${VERSION}.tar.gz" || return 1
     verify_sha256 "${SOURCES}/zlib-${VERSION}.tar.gz" "${SHA256}" || return 1
-    cd "$WORK" && tar xf "${SOURCES}/zlib-${VERSION}.tar.gz"
+    tar -xf "${SOURCES}/zlib-${VERSION}.tar.gz" -C "$WORK" || return 1
 
     # zlib uses a non-standard configure; needs special handling
-    cd "${WORK}/zlib-${VERSION}"
+    cd "${WORK}/zlib-${VERSION}" || return 1
     export CC="${CC}"
     export AR="${AR}"
     export RANLIB="${RANLIB}"
@@ -31,10 +31,10 @@ build_zlib() {
     || { log "  zlib configure FAILED:"; tail -30 "${LOGS}/zlib-configure.log"; return 1; }
 
     log "  Building zlib..."
-    logged_make "${LOGS}/zlib-make.log" -j"${NPROC}"
+    logged_make "${LOGS}/zlib-make.log" -j"${NPROC}" || return 1
 
     log "  Installing zlib..."
-    logged_make "${LOGS}/zlib-install.log" install DESTDIR="${dest}"
+    logged_make "${LOGS}/zlib-install.log" install DESTDIR="${dest}" || return 1
 
     unset LDSHARED
     # Restore variables that were exported for zlib's non-standard configure
@@ -43,10 +43,13 @@ build_zlib() {
     RANLIB="${CROSS_PREFIX}/bin/${TARGET}-ranlib"
     export -n CC AR RANLIB CFLAGS LDFLAGS 2>/dev/null || true
 
-    # Install into sysroot so downstream packages find -lz
-    cp "${dest}${PREFIX}/lib"/libz.* "${SYSROOT}${PREFIX}/lib/" 2>/dev/null || true
-    cp "${dest}${PREFIX}/include"/zlib.h "${dest}${PREFIX}/include"/zconf.h \
-        "${SYSROOT}${PREFIX}/include/" 2>/dev/null || true
+    # Stage the shared library, headers and metadata for downstream builds.
+    local sysroot_prefix="${SYSROOT}${PREFIX}"
+    mkdir -p "${sysroot_prefix}/lib/pkgconfig" "${sysroot_prefix}/include" || return 1
+    cp -pP "${dest}${PREFIX}/lib"/libz.* "${sysroot_prefix}/lib/" || return 1
+    cp -p "${dest}${PREFIX}/include/zlib.h" "${dest}${PREFIX}/include/zconf.h" \
+        "${sysroot_prefix}/include/" || return 1
+    cp -p "${dest}${PREFIX}/lib/pkgconfig/zlib.pc" "${sysroot_prefix}/lib/pkgconfig/" || return 1
 
     pkg_staging "${PKG_CODE}" "${VERSION}" "${dest}" "${PACKAGES_DIR}/zlib"
 }
